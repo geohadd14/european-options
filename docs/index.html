@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option Greeks</title>
+<meta name="description" content="An interactive look at the five Black-Scholes Greeks, drawn from a Python implementation checked against finite differences.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500;600;700&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#edf0f3;
+  --card:#fbfcfd;
+  --grid:#d3dde6;
+  --grid-fine:#e2e9ef;
+  --ink:#12293f;
+  --ink-soft:#5a6e82;
+  --ghost:rgba(18,41,63,.13);
+  --signal:#a81b3c;
+  --rule:#c8d4de;
+  --shadow:0 1px 0 rgba(18,41,63,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0d1621; --card:#131f2d; --grid:#22354a; --grid-fine:#1a2938;
+    --ink:#e6edf4; --ink-soft:#8ea3b8; --ghost:rgba(230,237,244,.16);
+    --signal:#ff5470; --rule:#24384d; --shadow:none;
+  }
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px; line-height:1.55;
+  font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;
+}
+.wrap{max-width:1180px; margin:0 auto; padding:0 24px}
+
+/* graph paper, the one decorative device, and it is the subject matter */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    linear-gradient(var(--grid-fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);
+  background-size:28px 28px;
+  mask-image:linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.2));
+  -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.2));
+}
+.wrap, header, main, footer{position:relative; z-index:1}
+
+header{padding:72px 0 40px}
+.kicker{font-size:.82rem; letter-spacing:.09em; color:var(--ink-soft); margin:0 0 22px}
+h1{
+  font-family:"Bricolage Grotesque",Archivo,sans-serif;
+  font-weight:700; font-size:clamp(2.1rem,5.4vw,4rem); line-height:1.02;
+  letter-spacing:-.028em; margin:0; max-width:16ch;
+  font-variation-settings:"wdth" 88;
+}
+.stand{margin:26px 0 0; max-width:60ch; color:var(--ink-soft); font-size:1.05rem}
+.stand strong{color:var(--ink); font-weight:600}
+
+/* controls */
+.controls{
+  display:flex; flex-wrap:wrap; gap:34px; align-items:flex-end;
+  padding:22px 0 26px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule);
+  margin-top:44px;
+}
+.control{display:flex; flex-direction:column; gap:9px; min-width:190px; flex:1 1 190px}
+.control > span:first-child{font-size:.82rem; color:var(--ink-soft)}
+.seg{display:flex; gap:0; border:1px solid var(--rule); border-radius:2px; overflow:hidden; width:max-content}
+.seg label{position:relative}
+.seg input{position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer}
+.seg span{
+  display:block; padding:7px 20px; font-size:.95rem; font-weight:500;
+  background:var(--card); color:var(--ink-soft); cursor:pointer;
+}
+.seg input:checked + span{background:var(--ink); color:var(--paper)}
+.seg input:focus-visible + span{outline:2px solid var(--signal); outline-offset:-2px}
+input[type=range]{width:100%; accent-color:var(--signal); margin:0; cursor:pointer}
+.readback{font-size:1.15rem; font-weight:600; font-family:"Bricolage Grotesque",Archivo,sans-serif}
+
+/* charts */
+.hero{display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:34px; margin:34px 0 0; align-items:start}
+figure{margin:0; background:var(--card); border:1px solid var(--rule); border-radius:3px; box-shadow:var(--shadow)}
+figcaption{
+  display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+  padding:14px 18px 0; font-size:.9rem; color:var(--ink-soft);
+}
+figcaption b{font-family:"Bricolage Grotesque",Archivo,sans-serif; font-size:1.05rem; font-weight:600; color:var(--ink)}
+svg{display:block; width:100%; height:auto; touch-action:none}
+svg:focus-visible{outline:2px solid var(--signal); outline-offset:-2px}
+#strip{margin-top:-4px}
+.zone-label{font-size:11px; fill:var(--ink-soft)}
+.figdef{padding:2px 18px 0; margin:0; font-size:.83rem; color:var(--ink-soft); max-width:52ch}
+figcaption{padding-bottom:0}
+
+.readout{
+  background:var(--card); border:1px solid var(--rule); border-radius:3px;
+  padding:18px; box-shadow:var(--shadow);
+}
+.readout h2{margin:0 0 4px; font-size:.82rem; font-weight:500; color:var(--ink-soft); font-family:Archivo,sans-serif}
+.spotline{
+  font-family:"Bricolage Grotesque",Archivo,sans-serif; font-size:2.1rem; font-weight:700;
+  letter-spacing:-.02em; margin:0 0 2px; color:var(--signal);
+}
+.moneyness{font-size:.85rem; color:var(--ink-soft); margin:0 0 16px}
+.rows{display:flex; flex-direction:column; gap:0}
+.row{padding:11px 0; border-top:1px solid var(--rule)}
+.row:first-child{border-top:none}
+.row .top{display:flex; justify-content:space-between; align-items:baseline; gap:10px}
+.row .name{font-weight:600; font-size:.98rem}
+.row .val{font-weight:600; font-size:1.02rem}
+.row .says{margin:3px 0 0; font-size:.83rem; line-height:1.45; color:var(--ink-soft); max-width:none}
+
+.small-multiples{display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:20px; margin-top:20px}
+
+/* prose */
+section.note{margin:78px 0 0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:48px; align-items:start}
+section.note h2, section.why h2{
+  font-family:"Bricolage Grotesque",Archivo,sans-serif; font-weight:600;
+  font-size:1.6rem; letter-spacing:-.02em; margin:0 0 14px; font-variation-settings:"wdth" 92;
+}
+p{max-width:64ch}
+.formula{
+  background:var(--card); border:1px solid var(--rule); border-left:3px solid var(--signal);
+  border-radius:3px; padding:14px 16px; margin:20px 0; overflow-x:auto;
+  font-size:.95rem; white-space:pre; line-height:1.7;
+}
+table{border-collapse:collapse; width:100%; font-size:.95rem}
+th,td{padding:9px 10px; border-bottom:1px solid var(--rule); text-align:right}
+th:first-child,td:first-child{text-align:left; color:var(--ink-soft); font-weight:400}
+thead th{font-weight:500; color:var(--ink-soft); font-size:.82rem}
+tbody tr:last-child td{border-bottom:none}
+td.gap{color:var(--signal); font-weight:600}
+
+section.why{margin:78px 0 0}
+.built{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:34px; margin-top:8px}
+.built h3{font-size:1rem; margin:0 0 6px; font-weight:600}
+.built p{font-size:.95rem; color:var(--ink-soft); margin:0}
+
+footer{margin:88px 0 0; padding:26px 0 60px; border-top:1px solid var(--rule); font-size:.9rem; color:var(--ink-soft)}
+footer a{color:var(--ink); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
+footer a:hover{color:var(--signal)}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr}
+  section.note{grid-template-columns:1fr; gap:30px}
+  header{padding:48px 0 28px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker">Black-Scholes sensitivities, written from the formula</p>
+  <h1>An at-the-money call is not a 0.5 delta.</h1>
+  <p class="stand">A call is the right to buy a stock at a fixed price, the strike. What that right is worth changes when the stock moves, when time passes, when the market changes its mind about how much the stock will move, and when rates move. The five Greeks are one number for each of those.</p>
+  <p class="stand">Delta is the first one, and the shorthand is that a call struck at today's price is a 0.5 delta. It never quite is. It approaches a half from above, and slowly. Move the crosshair across any chart and the panel on the right reads every number back as a sentence.</p>
+</header>
+
+<main>
+  <div class="controls">
+    <div class="control">
+      <span id="kind-label">Option</span>
+      <div class="seg" role="radiogroup" aria-labelledby="kind-label">
+        <label><input type="radio" name="kind" value="call" checked><span>Call</span></label>
+        <label><input type="radio" name="kind" value="put"><span>Put</span></label>
+      </div>
+    </div>
+    <div class="control">
+      <span><label for="mat">Time to expiry</label></span>
+      <input type="range" id="mat" min="0" max="5" step="1" value="4">
+      <span class="readback" id="mat-out">1 year</span>
+    </div>
+    <div class="control">
+      <span><label for="vol">Volatility</label></span>
+      <input type="range" id="vol" min="0" max="5" step="1" value="2">
+      <span class="readback" id="vol-out">20%</span>
+    </div>
+    <div class="control" style="flex:0 0 auto; min-width:0">
+      <span>Held fixed</span>
+      <span class="readback" id="fixed">K 100 &nbsp; r 5%</span>
+    </div>
+  </div>
+
+  <div class="hero">
+    <figure>
+      <figcaption><b>Delta</b><span>per 1.00 of spot</span></figcaption>
+      <p class="figdef">How much the option price moves when the stock moves 1.00.</p>
+      <svg id="chart-delta" viewBox="0 0 720 380" role="img" tabindex="0"
+           aria-label="Delta against spot price. Use left and right arrow keys to move the crosshair."></svg>
+      <svg id="strip" viewBox="0 0 720 46" role="img" aria-label="Where the current spot sits relative to the strike."></svg>
+    </figure>
+    <div class="readout">
+      <h2>Stock price</h2>
+      <p class="spotline" id="ro-spot">100.0</p>
+      <p class="moneyness" id="ro-money">at the money</p>
+      <div class="rows" id="ro-list"></div>
+    </div>
+  </div>
+
+  <div class="small-multiples" id="multiples"></div>
+
+  <section class="note">
+    <div>
+      <h2>Why it sits above a half</h2>
+      <p>Delta for a call is <span id="inline-formula">N(d1)</span>, and d1 carries a drift term that does not vanish when spot equals the strike:</p>
+      <div class="formula">d1 = [ ln(S0/K) + (r - q + sigma^2/2) * T ] / (sigma * sqrt(T))
+
+at S0 = K the log term is zero, leaving
+
+d1 = (r - q + sigma^2/2) * sqrt(T) / sigma   >  0</div>
+      <p>So d1 is strictly positive and delta is strictly above 0.5, for every maturity. It only reaches a half in the limit as T goes to zero, and it closes that gap like the square root of T, which is slow. Quarter the time left and you only halve the distance to 0.5.</p>
+      <p>The practical version: the shorthand holds for something expiring this week and is off by fourteen delta points on a one-year option.</p>
+    </div>
+    <div>
+      <h2>At the money</h2>
+      <table>
+        <thead><tr><th>Time to expiry</th><th>Delta</th><th>Above 0.5</th></tr></thead>
+        <tbody id="atm-body"></tbody>
+      </table>
+      <p style="font-size:.85rem;color:var(--ink-soft);margin-top:14px">Call struck at spot, 20% volatility, 5% rate.</p>
+    </div>
+  </section>
+
+  <section class="why">
+    <h2>How this was checked</h2>
+    <div class="built">
+      <div>
+        <h3>Finite differences</h3>
+        <p>Every Greek is a derivative, so each one is tested by bumping the price function and comparing the slope against the closed form. The two calculations share no algebra beyond the price itself.</p>
+      </div>
+      <div>
+        <h3>Parity relations</h3>
+        <p>A call and a put on the same strike must share gamma and vega, and their deltas must differ by exactly the carry factor. All three fall out of put-call parity, and all three are asserted.</p>
+      </div>
+      <div>
+        <h3>One implementation</h3>
+        <p>The page holds no maths. Python computes the whole grid and writes it out, so what is drawn here is what the tests ran against rather than a second version that could drift.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Written from the definitions in Python, no pricing library.
+  Source and tests: <a href="https://github.com/geohadd14/quant-projects/tree/main/01_black_scholes">github.com/geohadd14/quant-projects</a>.
+  Georges Al Haddad.</p>
+</footer>
+
+</div>
+
+<script src="greeks_data.js"></script>
+<script>
+(function(){
+  const D = window.GREEKS_DATA;
+  if(!D){ document.body.innerHTML = "<div class='wrap'><p>greeks_data.js did not load. Run export_grid.py.</p></div>"; return; }
+
+  const GI = {};                       // greek name -> index in the data arrays
+  D.greeks.forEach((g,i)=> GI[g]=i);
+  const SPOTS = D.spots;
+  const LAST = SPOTS.length - 1;
+
+  const PANELS = [
+    {g:"gamma", label:"Gamma", unit:"delta per 1.00 of spot",
+     def:"How fast delta itself changes. High gamma means your hedge goes stale quickly."},
+    {g:"vega",  label:"Vega",  unit:"per volatility point",
+     def:"How much the option is worth if the market prices in more movement."},
+    {g:"theta", label:"Theta", unit:"per calendar day",
+     def:"What one day of waiting costs you, with nothing else changing."},
+    {g:"rho",   label:"Rho",   unit:"per rate point",
+     def:"How much the interest rate matters. Usually the smallest of the five."},
+    {g:"price", label:"Option price", unit:"what one option costs",
+     def:"The premium. What you pay today for the right, not the stock."}
+  ];
+  const DECIMALS = {price:2, delta:4, gamma:4, vega:4, theta:4, rho:4};
+  const NAMES = {price:"Option price", delta:"Delta", gamma:"Gamma",
+                 vega:"Vega", theta:"Theta", rho:"Rho"};
+
+  // Plain reading of each number, rebuilt as the crosshair moves. This is the
+  // part that makes the panels mean something rather than just look like curves.
+  const dir = (v, dp) => (v >= 0 ? "up " : "down ") + Math.abs(v).toFixed(dp);
+  const SENTENCE = {
+    price: v => "That is the premium for one option, against a stock at " +
+                SPOTS[cursor].toFixed(1) + ".",
+    delta: v => "Stock up 1.00, and the option goes " + dir(v,2) + ".",
+    gamma: v => "Stock up 1.00, and delta itself goes " + dir(v,4) + ".",
+    vega:  v => "Volatility up one point, and the option goes " + dir(v,3) + ".",
+    theta: v => "One day passes and the option " +
+                (v < 0 ? "loses " : "gains ") + Math.abs(v).toFixed(3) + ".",
+    rho:   v => "Rates up one point, and the option goes " + dir(v,3) + "."
+  };
+
+  // state
+  let kind = "call", matIdx = 4, volIdx = 2, cursor = SPOTS.indexOf(100) >= 0 ? SPOTS.indexOf(100) : Math.floor(LAST/2);
+
+  const series = (g, m) => D[kind][volIdx][m][GI[g]];
+
+  // y-domain is fixed across maturities so the axis does not jump while the
+  // curve morphs; the movement you see is the curve, not the frame.
+  function domain(g){
+    let lo = Infinity, hi = -Infinity;
+    for(let m=0; m<D.maturities.length; m++){
+      const s = series(g,m);
+      for(let i=0;i<s.length;i++){ if(s[i]<lo) lo=s[i]; if(s[i]>hi) hi=s[i]; }
+    }
+    // A call delta lives in [0,1] and a put delta in [-1,0]. Pin the axis to
+    // the whole range so the 0.5 reference means something.
+    if(g === "delta"){
+      if(kind === "call"){ lo = Math.min(lo, 0); hi = Math.max(hi, 1); }
+      else { lo = Math.min(lo, -1); hi = Math.max(hi, 0); }
+    }
+    const pad = (hi-lo)*0.08 || 1;
+    return [lo-pad, hi+pad];
+  }
+
+  const M = {t:16, r:18, b:34, l:56};
+  function makeScales(w,h,g){
+    const [lo,hi] = domain(g);
+    return {
+      x: i => M.l + (i/LAST) * (w - M.l - M.r),
+      y: v => M.t + (1 - (v-lo)/(hi-lo)) * (h - M.t - M.b),
+      lo, hi
+    };
+  }
+
+  function path(vals, sc){
+    let d = "";
+    for(let i=0;i<vals.length;i++){ d += (i? "L":"M") + sc.x(i).toFixed(2) + " " + sc.y(vals[i]).toFixed(2); }
+    return d;
+  }
+
+  function ticks(lo, hi, n){
+    const raw = (hi-lo)/n;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=raw) || mag*10;
+    const out = [];
+    for(let v = Math.ceil(lo/step)*step; v <= hi; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n,a)=>{ const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); return e; };
+
+  // one chart, rebuilt on state change; animated only between maturities
+  function Chart(svg, g, big){
+    const vb = svg.viewBox.baseVal, w = vb.width, h = vb.height;
+    let current = series(g, matIdx).slice();
+    let raf = null;
+
+    function frame(sc){
+      svg.textContent = "";
+      const yt = ticks(sc.lo, sc.hi, big?5:4);
+      yt.forEach(v=>{
+        svg.appendChild(el("line",{x1:M.l, x2:w-M.r, y1:sc.y(v), y2:sc.y(v),
+          stroke:"var(--grid)", "stroke-width":v===0?1.1:.6, opacity:v===0?.9:.55}));
+        const t = el("text",{x:M.l-9, y:sc.y(v)+4, "text-anchor":"end",
+          fill:"var(--ink-soft)", "font-size":big?12:11});
+        t.textContent = Math.abs(v)>=1000 ? v.toFixed(0) : (Math.abs(v)<0.01 && v!==0 ? v.toExponential(0) : String(+v.toFixed(4)));
+        svg.appendChild(t);
+      });
+      [60,80,100,120,140].forEach(s=>{
+        const i = SPOTS.indexOf(s); if(i<0) return;
+        svg.appendChild(el("line",{x1:sc.x(i), x2:sc.x(i), y1:M.t, y2:h-M.b,
+          stroke:"var(--grid)", "stroke-width":.6, opacity:.5}));
+        const t = el("text",{x:sc.x(i), y:h-M.b+20, "text-anchor":"middle",
+          fill:"var(--ink-soft)", "font-size":big?12:11});
+        t.textContent = s; svg.appendChild(t);
+      });
+      // strike
+      const ki = SPOTS.indexOf(D.K);
+      svg.appendChild(el("line",{x1:sc.x(ki), x2:sc.x(ki), y1:M.t, y2:h-M.b,
+        stroke:"var(--ink)", "stroke-width":1, "stroke-dasharray":"4 4", opacity:.45}));
+      // the other maturities, so you can see where this one sits in the family
+      for(let m=0;m<D.maturities.length;m++){
+        if(m===matIdx) continue;
+        svg.appendChild(el("path",{d:path(series(g,m),sc), fill:"none",
+          stroke:"var(--ghost)", "stroke-width":1}));
+      }
+      // The half line is the claim the page is about, so it only belongs on the
+      // call, where the shorthand people use is 0.5.
+      if(g==="delta" && kind==="call"){
+        svg.appendChild(el("line",{x1:M.l, x2:w-M.r, y1:sc.y(0.5), y2:sc.y(0.5),
+          stroke:"var(--signal)", "stroke-width":1, "stroke-dasharray":"2 4", opacity:.75}));
+        const t = el("text",{x:M.l+6, y:sc.y(0.5)-7, fill:"var(--signal)", "font-size":12});
+        t.textContent = "0.5"; svg.appendChild(t);
+      }
+      svg.appendChild(el("path",{d:path(current,sc), fill:"none",
+        stroke:"var(--ink)", "stroke-width":big?2.6:2, "stroke-linejoin":"round"}));
+      // crosshair
+      svg.appendChild(el("line",{x1:sc.x(cursor), x2:sc.x(cursor), y1:M.t, y2:h-M.b,
+        stroke:"var(--signal)", "stroke-width":1, opacity:.8}));
+      svg.appendChild(el("circle",{cx:sc.x(cursor), cy:sc.y(current[cursor]), r:big?4.5:3.5,
+        fill:"var(--signal)", stroke:"var(--card)", "stroke-width":1.5}));
+    }
+
+    function draw(animate){
+      const sc = makeScales(w,h,g);
+      const target = series(g, matIdx);
+      if(raf) cancelAnimationFrame(raf);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(!animate || reduce){ current = target.slice(); frame(sc); return; }
+      const from = current.slice(), t0 = performance.now(), dur = 280;
+      (function step(now){
+        const k = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-k,3);
+        for(let i=0;i<target.length;i++) current[i] = from[i] + (target[i]-from[i])*e;
+        frame(makeScales(w,h,g));
+        if(k<1) raf = requestAnimationFrame(step);
+      })(t0);
+    }
+
+    function pick(clientX){
+      const box = svg.getBoundingClientRect();
+      const px = (clientX - box.left) / box.width * w;
+      const frac = (px - M.l) / (w - M.l - M.r);
+      const i = Math.round(Math.max(0, Math.min(1, frac)) * LAST);
+      if(i !== cursor){ cursor = i; render(false); }
+    }
+    svg.addEventListener("pointermove", e => pick(e.clientX));
+    svg.addEventListener("pointerdown", e => { svg.setPointerCapture(e.pointerId); pick(e.clientX); });
+    svg.addEventListener("keydown", e => {
+      const step = e.shiftKey ? 10 : 1;
+      if(e.key==="ArrowLeft"){ cursor=Math.max(0,cursor-step); render(false); e.preventDefault(); }
+      if(e.key==="ArrowRight"){ cursor=Math.min(LAST,cursor+step); render(false); e.preventDefault(); }
+    });
+    return draw;
+  }
+
+  // build the small multiples
+  const mult = document.getElementById("multiples");
+  PANELS.forEach(p=>{
+    const fig = document.createElement("figure");
+    fig.innerHTML = '<figcaption><b>'+p.label+'</b><span>'+p.unit+'</span></figcaption>' +
+      '<p class="figdef">'+p.def+'</p>' +
+      '<svg id="chart-'+p.g+'" viewBox="0 0 420 250" role="img" tabindex="0" ' +
+      'aria-label="'+p.label+' against spot price. Arrow keys move the crosshair."></svg>';
+    mult.appendChild(fig);
+  });
+
+  const charts = [Chart(document.getElementById("chart-delta"), "delta", true)]
+    .concat(PANELS.map(p => Chart(document.getElementById("chart-"+p.g), p.g, false)));
+
+  // readout
+  const roList = document.getElementById("ro-list");
+  const ORDER = ["price","delta","gamma","vega","theta","rho"];
+  ORDER.forEach(g=>{
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<div class="top"><span class="name">'+NAMES[g]+
+      '</span><span class="val" id="ro-'+g+'">0</span></div>' +
+      '<p class="says" id="says-'+g+'"></p>';
+    roList.appendChild(row);
+  });
+
+  // Moneyness. In the money means exercising would pay something, so it is
+  // spot above the strike for a call and below it for a put. The bands are the
+  // usual rough desk language rather than anything the model defines.
+  const EDGES = [0.80, 0.98, 1.02, 1.20];
+  function bands(){
+    const inWords = kind === "call"
+      ? ["deep out of the money","out of the money","at the money","in the money","deep in the money"]
+      : ["deep in the money","in the money","at the money","out of the money","deep out of the money"];
+    const short = kind === "call"
+      ? ["deep out","out of the money","","in the money","deep in"]
+      : ["deep in","in the money","","out of the money","deep out"];
+    // tone: grey where the option expires worthless, ink where it has real
+    // intrinsic value, the accent on the knife edge at the strike
+    const tone = kind === "call"
+      ? ["grey","grey","edge","ink","ink"]
+      : ["ink","ink","edge","grey","grey"];
+    const depth = kind === "call" ? [0.05,0.09,1,0.10,0.17] : [0.17,0.10,1,0.09,0.05];
+    const cuts = [SPOTS[0]].concat(EDGES.map(e => e * D.K)).concat([SPOTS[LAST]]);
+    return cuts.slice(0,-1).map((lo,i)=>({
+      lo, hi:cuts[i+1], full:inWords[i], label:short[i], tone:tone[i], depth:depth[i]
+    }));
+  }
+  function moneyness(S){
+    const b = bands();
+    for(const seg of b){ if(S >= seg.lo && S <= seg.hi) return seg.full; }
+    return b[b.length-1].full;
+  }
+
+  const strip = document.getElementById("strip");
+  function xForSpot(S){
+    const span = SPOTS[LAST] - SPOTS[0];
+    return M.l + (S - SPOTS[0]) / span * (720 - M.l - M.r);
+  }
+  function drawStrip(){
+    strip.textContent = "";
+    bands().forEach(seg=>{
+      const x0 = xForSpot(seg.lo), x1 = xForSpot(seg.hi), w = x1 - x0;
+      const fill = seg.tone === "edge" ? "var(--signal)" : "var(--ink)";
+      strip.appendChild(el("rect",{x:x0, y:6, width:w, height:16, fill:fill,
+        opacity: seg.tone === "edge" ? 0.30 : seg.depth}));
+      if(seg.label && w >= 64){
+        const t = el("text",{x:x0 + w/2, y:38, "text-anchor":"middle", class:"zone-label"});
+        t.textContent = seg.label; strip.appendChild(t);
+      }
+    });
+    strip.appendChild(el("rect",{x:xForSpot(D.K)-0.6, y:2, width:1.2, height:24,
+      fill:"var(--ink)", opacity:.55}));
+    const x = xForSpot(SPOTS[cursor]);
+    strip.appendChild(el("path",{d:"M"+(x-5)+" 0 L"+(x+5)+" 0 L"+x+" 7 Z", fill:"var(--signal)"}));
+  }
+
+  function render(animate){
+    charts.forEach(d => d(animate));
+    const S = SPOTS[cursor];
+    document.getElementById("ro-spot").textContent = S.toFixed(1);
+    const pct = (S/D.K - 1) * 100;
+    const where = Math.abs(pct) < 0.05 ? "level with the strike"
+      : (pct > 0 ? pct.toFixed(1)+"% above the strike" : Math.abs(pct).toFixed(1)+"% below the strike");
+    document.getElementById("ro-money").textContent = moneyness(S) + ", " + where;
+    ORDER.forEach(g=>{
+      const v = series(g,matIdx)[cursor];
+      document.getElementById("ro-"+g).textContent = v.toFixed(DECIMALS[g]);
+      document.getElementById("says-"+g).textContent = SENTENCE[g](v);
+    });
+    drawStrip();
+  }
+
+  // controls
+  document.querySelectorAll('input[name=kind]').forEach(r=>{
+    r.addEventListener("change", ()=>{ kind = r.value; render(true); });
+  });
+  const mat = document.getElementById("mat"), matOut = document.getElementById("mat-out");
+  mat.max = D.maturities.length - 1; mat.value = matIdx;
+  mat.addEventListener("input", ()=>{ matIdx = +mat.value; matOut.textContent = D.maturityLabels[matIdx]; render(true); });
+  const vol = document.getElementById("vol"), volOut = document.getElementById("vol-out");
+  vol.max = D.sigmas.length - 1; vol.value = volIdx;
+  vol.addEventListener("input", ()=>{ volIdx = +vol.value; volOut.textContent = (D.sigmas[volIdx]*100).toFixed(0)+"%"; render(true); });
+
+  matOut.textContent = D.maturityLabels[matIdx];
+  volOut.textContent = (D.sigmas[volIdx]*100).toFixed(0)+"%";
+  document.getElementById("fixed").innerHTML = "K "+D.K.toFixed(0)+" &nbsp; r "+(D.r*100).toFixed(0)+"%";
+
+  // the table, straight from the exported numbers
+  const tb = document.getElementById("atm-body");
+  D.atmDelta.forEach(row=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>"+row.label+"</td><td>"+row.delta.toFixed(4)+
+      "</td><td class='gap'>+"+(row.delta-0.5).toFixed(4)+"</td>";
+    tb.appendChild(tr);
+  });
+
+  render(false);
+  window.addEventListener("resize", ()=>render(false));
+})();
+</script>
+</body>
+</html>
