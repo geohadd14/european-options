@@ -1,68 +1,99 @@
-# American options by least squares Monte Carlo
+# American options by simulation
 
-Longstaff-Schwartz in Python: an American option priced by simulation, with the
-exercise decision learned by regression, and checked against a lattice on all 20
-put cases of the original paper.
+An American put priced by Monte Carlo, with the exercise decision learned by
+regression (Longstaff-Schwartz, 2001).
 
-![LSM price against path count, and the exercise boundary](lsm.png)
+![The backward pass, one exercise date per frame](lsm_backward.gif)
+
+> [!IMPORTANT]
+> On all 20 put cases of the original paper, the price lands within about one
+> standard error of a binomial tree that exercises on the same dates. Largest
+> out-of-sample gap: 0.012, against a standard error of 0.023.
+> `python validate.py` rebuilds the table below.
 
 ## The problem
 
-A European option can be priced by simulation directly: simulate S_T, average the
-discounted payoff. An American option cannot, because at every date the holder
-chooses between exercising now and waiting, and the value of waiting is a
-conditional expectation:
+A European option is easy to simulate: draw where the stock ends, average the
+discounted payoff. An American option can be exercised on any date, so on every
+date the holder compares two numbers:
 
+- **exercise now**, which pays K - S today
+- **wait**, which is worth the expected discounted value of the option tomorrow
+
+The second one is the hard part. A simulated path only knows its own future, not
+the average over all futures that start from the same spot.
+
+## The idea
+
+Use the other paths. On a given date, take every path that is in the money and
+plot what holding on actually paid against today's spot. That cloud is noisy,
+but a least squares curve through it is an estimate of the value of waiting.
+Wherever exercising pays more than the curve, exercise.
+
+That is the animation above. Each frame is one date:
+
+| In the frame | What it is |
+|---|---|
+| green dots | what holding on paid on each in-the-money path, discounted to that date |
+| dark curve | the regression through the dots: the value of waiting |
+| orange line | what exercising pays now, K - S |
+| red zone | where the orange line is above the curve: exercise |
+
+Walking back from expiry, the red line moves down. Far from expiry there is more
+time for the stock to fall further, so it takes a deeper price before giving up
+the option to wait is worth it.
+
+```mermaid
+flowchart LR
+    A[Simulate 100,000 paths] --> B[At expiry, cash flow = payoff]
+    B --> C[Step back one date]
+    C --> D[Regress discounted cash flows on spot, in-the-money paths only]
+    D --> E{Exercise value above the fit?}
+    E -- yes --> F[Cash flow = exercise now]
+    E -- no --> G[Keep the later cash flow]
+    F --> H{Back at the first date?}
+    G --> H
+    H -- no --> C
+    H -- yes --> I[Price = mean discounted cash flow]
+    classDef sim fill:#2a9d8f,color:#fff,stroke:#264653
+    classDef fit fill:#264653,color:#fff,stroke:#264653
+    classDef out fill:#e76f51,color:#fff,stroke:#264653
+    class A,B sim
+    class C,D,E,F,G,H fit
+    class I out
 ```
-continuation at t_k = E[ e^(-r dt) * V(t_k+1) | S(t_k) ]
-```
 
-Inside a simulation each path only knows its own future, not that expectation.
-Longstaff and Schwartz estimate it across paths by least squares.
+## Two prices, and why both
 
-## The algorithm
+![LSM price against path count, and the exercise boundary](lsm.png)
 
-The option is treated as a Bermudan with M exercise dates t_k = k * T / M, which
-tends to the American price as M grows. 50 dates per year here.
+- **In-sample.** The same paths fit the curves and get priced. The rule has seen
+  the paths it is graded on, which flatters it a little.
+- **Out-of-sample.** The curves are frozen and run on 100,000 fresh paths: each
+  path stops at the first date where exercising beats the fit. No rule beats the
+  optimal one, so this price is a lower bound on average.
 
-```
-1. simulate N paths of S on the M dates (exact GBM step, no Euler error)
-2. at T, each path's cash flow is the payoff
-3. for k = M-1 down to 1:
-     discount every cash flow one step, to t_k
-     on the in-the-money paths, regress those cash flows on basis functions of S(t_k)
-     fitted value = estimated continuation value
-     where payoff(S(t_k)) > continuation, exercise: cash flow becomes the payoff
-4. price = mean of the cash flows discounted to 0
-```
+Both land on the tree, and on each other, within their error bars. That says the
+cubic is not overfitting at this path count. The gap to the European price, 0.63
+on this put, is what the right to exercise early is worth.
 
-Only in-the-money paths enter the regression: they are the only ones with a
-decision to make, and fitting on them puts the polynomial where the boundary is.
-The regression target is the realised cash flow, not the previous fitted value, so
-the regression errors do not pile up through the dates.
+## What was checked
 
-The basis is in x = S / K, either powers 1, x, ..., x^d or the weighted Laguerre
-polynomials exp(-x/2) * L_n(x) of the paper. Dividing by K keeps x near 1, so x^5
-does not reach 10^8 and the least squares stay well conditioned.
+| Check | Result |
+|---|---|
+| 20 put cases of the paper against a tree on the same dates | all within about one standard error |
+| The paper's 8 path worked example | 0.1144, same exercise dates path by path |
+| Call, no dividend: should never be exercised early | 0.35% of paths exercised, price 4.394 against Black-Scholes 4.396 |
+| Call, 10% dividend yield: early exercise has value | 2.470 against a European 2.262 |
+| European payoff on the same paths | within its error bar of Black-Scholes |
+| Out-of-sample across 10 seeds | does not average above the tree, as a lower bound should not |
+| Laguerre basis instead of powers | same price within 0.03 |
+| 16 times the paths | standard error divided by 4 |
 
-## Two estimates, and why both
+<details>
+<summary><b>The 20 cases in full</b></summary>
 
-- **In-sample.** The same paths fit the regressions and are priced. The rule has
-  seen the paths it is graded on, which pushes the price up slightly.
-- **Out-of-sample.** The coefficients are frozen and run forward on a fresh set
-  of paths: each path stops at the first date where its payoff beats the fitted
-  continuation. Any exercise rule is at most optimal, so this estimate is a lower
-  bound on average.
-
-The two land within a standard error of each other here, which says the
-regression is not overfitting at degree 3 and 100,000 paths.
-
-## Validation
-
-No closed form exists for an American put, so the reference is a Cox Ross
-Rubinstein tree (`tree.py`) allowed to exercise only on the same 50 dates per
-year, 40 tree steps between dates. K = 40, r = 6%, 100,000 paths, degree 3 power
-basis, one seed for the whole table.
+K = 40, r = 6%, 50 exercise dates per year, 100,000 paths, cubic in S / K.
 
 | S0 | sigma | T | European | American tree | Bermudan tree | LSM in | LSM out | s.e. |
 |---|---|---|---|---|---|---|---|---|
@@ -87,35 +118,73 @@ basis, one seed for the whole table.
 | 44 | 0.4 | 1 | 3.783 | 3.953 | 3.948 | 3.955 | 3.959 | 0.016 |
 | 44 | 0.4 | 2 | 5.202 | 5.647 | 5.642 | 5.647 | 5.638 | 0.021 |
 
-Every LSM price is within about one standard error of the Bermudan tree, the
-right target since both exercise on the same dates. The American tree sits
-0.003 to 0.009 higher: that gap is the value of exercising between dates, not
-an error in the simulation.
+The LSM target is the Bermudan tree, since both exercise on the same 50 dates a
+year. The American tree is 0.003 to 0.009 higher: that is the value of exercising
+between dates, not an error in the simulation.
 
-The tests (`test_lsm.py`) also check:
+</details>
 
-- the paper's eight path worked example: 0.1144, with the same exercise dates path by path
-- an American put strictly above the European one
-- a call without dividends never exercised early, and priced at the European value
-- a call with a 10% dividend yield worth more than the European, and matching the tree
-- the European payoff on the same paths matching Black-Scholes
-- out-of-sample prices averaging below the reference across seeds
-- the Laguerre basis agreeing with the power basis
-- the standard error falling by 4 when paths go up by 16, and antithetic draws tightening it
+> [!NOTE]
+> Why simulate at all when a tree prices this put in a fraction of a second? Because a tree
+> grows with every risk factor. A basket of five stocks needs a five dimensional
+> tree; a simulation just draws five numbers per step. Pricing the one-asset case
+> against the tree is how the method gets checked before it goes where the tree
+> cannot.
 
-## Running it
+## Run it
 
 ```bash
-python -m pytest 03_longstaff_schwartz -q
-cd 03_longstaff_schwartz && python plot_lsm.py
+python -m pytest 03_longstaff_schwartz -q      # the checks above
+cd 03_longstaff_schwartz
+python validate.py                             # the 20 case table
+python plot_lsm.py                             # lsm.png
+python animate_lsm.py                          # lsm_backward.gif
 ```
 
 ```python
 from lsm import price_american
 
 res = price_american(S0=36, K=40, T=1, r=0.06, sigma=0.2, kind="put")
-res.out_of_sample.price, res.out_of_sample.confidence_interval()
+res.out_of_sample.price                    # about 4.47
+res.out_of_sample.confidence_interval()    # 95% interval
+res.european.price                         # same paths, exercised only at expiry
 ```
+
+<details>
+<summary><b>The maths, step by step</b></summary>
+
+The stock follows geometric Brownian motion under the risk neutral measure,
+simulated exactly between dates:
+
+```
+S(t + dt) = S(t) * exp((r - q - sigma^2 / 2) * dt + sigma * sqrt(dt) * Z),   Z ~ N(0, 1)
+```
+
+With M exercise dates t_k = k * T / M, the backward pass is:
+
+```
+cash flow at T          = payoff(S_T)
+for k = M-1 down to 1:
+    cash flow          <- cash flow * e^(-r * dt)            now valued at t_k
+    on in-the-money paths, fit  cash flow ~ b0 + b1 x + b2 x^2 + b3 x^3,   x = S(t_k) / K
+    continuation(S)     = b0 + b1 x + b2 x^2 + b3 x^3
+    if payoff(S(t_k)) > continuation(S(t_k)):  cash flow <- payoff(S(t_k))
+price                   = mean(cash flow * e^(-r * dt))
+```
+
+Three choices that matter:
+
+- **Regress on in-the-money paths only.** They are the only ones with a decision
+  to make, and the fit should be accurate where the decision is.
+- **Regress the realised cash flow, not the previous fit.** Errors in one date's
+  curve then do not pile up into the next.
+- **Work in S / K.** At S = 40, S^3 is 64,000; x^3 stays near 1 and the least
+  squares stay well conditioned.
+
+The basis can also be the weighted Laguerre polynomials of the paper,
+exp(-x/2) * L_n(x). Same prices here, within 0.03.
+
+</details>
 
 ## Files
 
@@ -123,11 +192,9 @@ res.out_of_sample.price, res.out_of_sample.confidence_interval()
 |---|---|
 | `lsm.py` | path simulation, the backward fit, the forward pass, the exercise boundary |
 | `tree.py` | CRR tree with an optional Bermudan exercise grid, the reference |
-| `black_scholes.py` | European closed form, for the premium and the European check |
+| `black_scholes.py` | European closed form |
 | `test_lsm.py` | the checks above |
-| `plot_lsm.py` | the figure at the top |
-
-## Reference
+| `validate.py`, `plot_lsm.py`, `animate_lsm.py` | the table, the figure and the animation |
 
 Longstaff, F. and Schwartz, E. (2001), Valuing American Options by Simulation: A
 Simple Least-Squares Approach, Review of Financial Studies 14(1).
