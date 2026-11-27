@@ -6,7 +6,7 @@ price.
 
 ![The five Greeks against spot, for three maturities](greeks.png)
 
-**[Interactive version](https://geohadd14.github.io/quant-projects/)**: drag spot, expiry
+**[Interactive version](https://geohadd14.github.io/option-pricing/)**: drag spot, expiry
 and volatility and watch the six curves move together. The page holds no maths; every
 number on it was computed by `export_grid.py` with the same functions the tests check.
 
@@ -91,5 +91,3 @@ python export_grid.py             # writes ../docs/greeks_data.js for the web pa
 
 - Implied volatility by inverting the price with Newton's method, which needs vega.
 - Vanna and volga, the second order Greeks a vol desk actually watches.
-- The same Greeks by finite differencing the binomial tree, and how many steps it
-  takes before they agree with these.
