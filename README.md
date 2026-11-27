@@ -64,3 +64,7 @@ from european_options.monte_carlo import european
 call_price(100, 100, 1, 0.05, 0.2)                          # 10.4506
 european(100, 100, 1, 0.05, 0.2, "call", n_paths=200_000)   # 10.45 +/- 0.06
 ```
+
+---
+
+Author: Georges Al Haddad
