@@ -20,9 +20,9 @@ discounted at the risk free rate:
 price = e^(-r*T) * E[payoff(S_T)]
 ```
 
-The closed form evaluates that expectation with calculus, the tree by enumerating a
-lattice, and this project by drawing from the distribution and averaging. For a
-vanilla call the first two are faster and exact, which is exactly why this project
+The closed form evaluates that expectation with calculus, this project by drawing
+from the distribution and averaging. For a vanilla call the closed form is faster
+and exact, which is exactly why this project
 prices one anyway: it is the only way to prove the simulation is right before pointing
 it at a payoff that has no closed form.
 
@@ -45,9 +45,8 @@ equals `dt`, so the second order term survives. Leave it out and `E[S_T]` comes 
 large by `exp(sigma^2 T / 2)`, 2% at these parameters. Small enough to miss in one
 price, large enough to be wrong everywhere. There is a test that pins it down.
 
-`mu` is replaced by `r - q` for the same reason `p` replaces the real probability in
-the tree: the option is hedged with the stock, so nobody's view of the expected return
-survives into the price.
+`mu` is replaced by `r - q` because the option is hedged with the stock, so nobody's
+view of the expected return survives into the price.
 
 Because the solution is exact, drawing `S_T` in one step carries no discretisation
 error. A time grid is only needed when the payoff looks at the path in between.
@@ -161,6 +160,6 @@ to the last digit.
   has a closed form and the two are highly correlated.
 - Sobol or another low discrepancy sequence, which moves convergence from `1/sqrt(n)`
   toward `1/n`.
-- Longstaff Schwartz for American options, so the simulation can price the one
-  contract the tree currently handles better.
+- American options, where the holder can exercise before expiry. Done in a separate
+  repo, [american-options](https://github.com/geohadd14/american-options).
 - Greeks by pathwise differentiation rather than bumping and re-running.

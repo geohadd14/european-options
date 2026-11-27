@@ -6,7 +6,7 @@ price.
 
 ![The five Greeks against spot, for three maturities](greeks.png)
 
-**[Interactive version](https://geohadd14.github.io/option-pricing/)**: drag spot, expiry
+**[Interactive version](https://geohadd14.github.io/european-options/)**: drag spot, expiry
 and volatility and watch the six curves move together. The page holds no maths; every
 number on it was computed by `export_grid.py` with the same functions the tests check.
 

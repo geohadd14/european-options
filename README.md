@@ -1,22 +1,29 @@
-# option-pricing
+# european-options
 
-Option pricers written from scratch in Python: European options by closed form and
-by simulation, American options by least squares Monte Carlo. Every price is checked
-against an independent method.
+European options priced two ways, by the Black-Scholes formula and by Monte Carlo
+simulation, written from scratch in Python. The two share no code and land on the
+same number.
 
-![Longstaff-Schwartz price against path count, and the exercise boundary](03_longstaff_schwartz/lsm.png)
+![Monte Carlo price converging to the Black-Scholes value](02_monte_carlo/convergence.png)
 
-## What this is
+## Why I built this
 
-I am a quantitative finance student at ECE Paris. I built these while learning
-derivatives pricing, because reading the formulas was not enough: I wanted to type
-the risk neutral argument myself and see the numbers come out.
+I am a quantitative finance student at ECE Paris. Reading the formulas was not
+enough: I wanted to type the risk neutral argument myself and see the numbers come
+out. A pricer that only agrees with itself is not checked, so every price here is
+tested against a second, independent method.
 
 | Folder | What it does |
 |---|---|
-| [`01_black_scholes`](01_black_scholes/) | Closed form prices and the five Greeks, each checked against a bumped price. Has an [interactive page](https://geohadd14.github.io/option-pricing/) |
-| [`02_monte_carlo`](02_monte_carlo/) | Geometric Brownian motion simulation for European, Asian, barrier and lookback options, with variance reduction and an error bar on every price |
-| [`03_longstaff_schwartz`](03_longstaff_schwartz/) | American options by Longstaff-Schwartz, with an in-sample and an out-of-sample estimate, checked on the 20 put cases of the original paper |
+| [`01_black_scholes`](01_black_scholes/) | The closed form price and the five Greeks, each checked against a bumped price. Has an [interactive page](https://geohadd14.github.io/european-options/) |
+| [`02_monte_carlo`](02_monte_carlo/) | Simulation of European, Asian, barrier and lookback options, with variance reduction and an error bar on every price |
+
+American options, which can be exercised before expiry, are in a separate repo:
+[american-options](https://github.com/geohadd14/american-options).
+
+> [!IMPORTANT]
+> The simulated call, 500,000 paths: 10.4591 +/- 0.0408 against Black-Scholes
+> 10.4506. Every Greek matches a finite difference of the price to 1e-6.
 
 ## How it is checked
 
@@ -26,24 +33,16 @@ No stored outputs. Every test is a property the model has to satisfy:
 - the simulated European price within its error bar of Black-Scholes
 - a knock in plus a knock out summing to the vanilla, on the same simulated paths
 - the Monte Carlo error falling as 1/sqrt(n)
-- the American put within a standard error of a lattice that exercises on the same dates
-- an American call equal to the European one without dividends, and worth more with them
 
 Nothing here imports QuantLib or reaches the network.
 
-## Running it
+## Run it
 
 ```bash
-git clone https://github.com/geohadd14/option-pricing.git
-cd option-pricing
+git clone https://github.com/geohadd14/european-options.git
+cd european-options
 pip install -r requirements.txt
 python -m pytest
 ```
 
 Each folder has its own README with the maths and a plot script.
-
-## Reading behind it
-
-Hull, Options, Futures and Other Derivatives, for the pricing. Bennett, Trading
-Volatility, for what the numbers mean on a desk. Longstaff and Schwartz (2001) for
-the American pricer. My stochastic calculus and Monte Carlo pricing courses at ECE.
