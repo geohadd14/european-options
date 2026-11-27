@@ -39,7 +39,8 @@ Nothing here imports QuantLib or reaches the network.
 ## Layout
 
 ```
-src/european_options/   black_scholes.py, greeks.py, gbm.py, monte_carlo.py
+src/black_scholes/      pricing.py (the formula), greeks.py
+src/monte_carlo/        gbm.py (the paths), pricing.py (the pricers)
 tests/                  106 checks
 scripts/                the figures and the data for the web page
 figures/                the plots shown here
@@ -58,8 +59,8 @@ python scripts/plot_convergence.py
 ```
 
 ```python
-from european_options.black_scholes import call_price
-from european_options.monte_carlo import european
+from black_scholes import call_price
+from monte_carlo import european
 
 call_price(100, 100, 1, 0.05, 0.2)                          # 10.4506
 european(100, 100, 1, 0.05, 0.2, "call", n_paths=200_000)   # 10.45 +/- 0.06

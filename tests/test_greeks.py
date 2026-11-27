@@ -10,8 +10,8 @@ import math
 
 import pytest
 
-from european_options.black_scholes import price
-from european_options.greeks import all_greeks, delta, gamma, norm_pdf, rho, theta, vega
+from black_scholes.pricing import price
+from black_scholes.greeks import all_greeks, delta, gamma, norm_pdf, rho, theta, vega
 
 # A spread of cases rather than one: in the money, at the money, out of the
 # money, short and long dated, with and without a dividend yield.

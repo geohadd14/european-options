@@ -22,7 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from european_options.greeks import delta, gamma, rho, theta, vega
+from black_scholes.greeks import delta, gamma, rho, theta, vega
 
 K, R, SIGMA, Q = 100.0, 0.05, 0.20, 0.0
 KIND = "call"

@@ -140,7 +140,7 @@ python scripts/plot_convergence.py     # writes figures/convergence.png
 
 ```python
 import numpy as np
-from european_options.monte_carlo import european, asian
+from monte_carlo import european, asian
 
 rng = np.random.default_rng(42)      # pass a seed and the run reproduces
 

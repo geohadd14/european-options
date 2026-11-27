@@ -19,8 +19,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from european_options.black_scholes import call_price
-from european_options.monte_carlo import european, european_control_variate
+from black_scholes.pricing import call_price
+from monte_carlo.pricing import european, european_control_variate
 
 S0, K, T, r, SIGMA = 100.0, 100.0, 1.0, 0.05, 0.20
 

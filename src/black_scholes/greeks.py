@@ -18,7 +18,7 @@ kind "call" or "put", q continuous dividend yield.
 
 import math
 
-from european_options.black_scholes import d1_d2, norm_cdf, price
+from .pricing import d1_d2, norm_cdf, price
 
 
 def norm_pdf(x):

@@ -19,7 +19,7 @@ well as over GitHub Pages.
 import json
 import os
 
-from european_options.greeks import all_greeks
+from black_scholes.greeks import all_greeks
 
 K, R, Q = 100.0, 0.05, 0.0
 SPOTS = [60.0 + 0.5 * i for i in range(161)]

@@ -12,9 +12,9 @@ the sampler. Tolerances are in standard errors rather than in currency.
 import numpy as np
 import pytest
 
-import european_options.black_scholes as bs
-from european_options.gbm import paths, terminal_prices
-from european_options.monte_carlo import (asian, barrier, european, european_control_variate,
+import black_scholes.pricing as bs
+from monte_carlo.gbm import paths, terminal_prices
+from monte_carlo.pricing import (asian, barrier, european, european_control_variate,
                          lookback)
 
 # One set of parameters used throughout, so prices compare across tests.
