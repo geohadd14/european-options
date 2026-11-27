@@ -10,8 +10,8 @@ import math
 
 import pytest
 
-from closed_form import price
-from greeks import all_greeks, delta, gamma, norm_pdf, rho, theta, vega
+from european_options.black_scholes import price
+from european_options.greeks import all_greeks, delta, gamma, norm_pdf, rho, theta, vega
 
 # A spread of cases rather than one: in the money, at the money, out of the
 # money, short and long dated, with and without a dividend yield.
@@ -215,9 +215,9 @@ def test_the_exported_grid_still_matches_the_functions():
     import os
     import re
 
-    path = os.path.join(os.path.dirname(__file__), "..", "docs", "greeks_data.js")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "greeks_data.js")
     if not os.path.exists(path):
-        pytest.skip("no exported grid, run export_grid.py")
+        pytest.skip("no exported grid, run scripts/export_grid.py")
 
     with open(path) as f:
         raw = f.read()

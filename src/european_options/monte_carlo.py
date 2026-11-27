@@ -13,7 +13,7 @@ sampling in gbm.py, control variate below.
 
 import numpy as np
 
-from gbm import paths, terminal_prices
+from european_options.gbm import paths, terminal_prices
 
 
 class Estimate:

@@ -4,7 +4,7 @@ European options priced two ways, by the Black-Scholes formula and by Monte Carl
 simulation, written from scratch in Python. The two share no code and land on the
 same number.
 
-![Monte Carlo price converging to the Black-Scholes value](02_monte_carlo/convergence.png)
+![Monte Carlo price converging to the Black-Scholes value](figures/convergence.png)
 
 ## Why I built this
 
@@ -13,10 +13,10 @@ enough: I wanted to type the risk neutral argument myself and see the numbers co
 out. A pricer that only agrees with itself is not checked, so every price here is
 tested against a second, independent method.
 
-| Folder | What it does |
-|---|---|
-| [`01_black_scholes`](01_black_scholes/) | The closed form price and the five Greeks, each checked against a bumped price. Has an [interactive page](https://geohadd14.github.io/european-options/) |
-| [`02_monte_carlo`](02_monte_carlo/) | Simulation of European, Asian, barrier and lookback options, with variance reduction and an error bar on every price |
+| Part | What it does | Write-up |
+|---|---|---|
+| Black-Scholes | The closed form price and the five Greeks, each checked against a bumped price. Has an [interactive page](https://geohadd14.github.io/european-options/) | [notes/black-scholes.md](notes/black-scholes.md) |
+| Monte Carlo | Simulation of European, Asian, barrier and lookback options, with variance reduction and an error bar on every price | [notes/monte-carlo.md](notes/monte-carlo.md) |
 
 American options, which can be exercised before expiry, are in a separate repo:
 [american-options](https://github.com/geohadd14/american-options).
@@ -36,13 +36,31 @@ No stored outputs. Every test is a property the model has to satisfy:
 
 Nothing here imports QuantLib or reaches the network.
 
+## Layout
+
+```
+src/european_options/   black_scholes.py, greeks.py, gbm.py, monte_carlo.py
+tests/                  106 checks
+scripts/                the figures and the data for the web page
+figures/                the plots shown here
+notes/                  the maths and the results, one file per pricer
+docs/                   the interactive Greeks page
+```
+
 ## Run it
 
 ```bash
 git clone https://github.com/geohadd14/european-options.git
 cd european-options
-pip install -r requirements.txt
+pip install -e ".[test]"
 python -m pytest
+python scripts/plot_convergence.py
 ```
 
-Each folder has its own README with the maths and a plot script.
+```python
+from european_options.black_scholes import call_price
+from european_options.monte_carlo import european
+
+call_price(100, 100, 1, 0.05, 0.2)                          # 10.4506
+european(100, 100, 1, 0.05, 0.2, "call", n_paths=200_000)   # 10.45 +/- 0.06
+```

@@ -1,6 +1,6 @@
 """Precompute the Greeks over a grid and write them out for the web page.
 
-    python export_grid.py    -> writes ../docs/greeks_data.js
+    python scripts/export_grid.py    writes docs/greeks_data.js
 
 The page has sliders but no maths in it. Every number it draws was computed
 here, by the same functions the tests check, so there is one implementation of
@@ -19,7 +19,7 @@ well as over GitHub Pages.
 import json
 import os
 
-from greeks import all_greeks
+from european_options.greeks import all_greeks
 
 K, R, Q = 100.0, 0.05, 0.0
 SPOTS = [60.0 + 0.5 * i for i in range(161)]
@@ -73,7 +73,7 @@ payload = {
     "put": surface("put"),
 }
 
-out_dir = os.path.join("..", "docs")
+out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 os.makedirs(out_dir, exist_ok=True)
 path = os.path.join(out_dir, "greeks_data.js")
 with open(path, "w") as f:

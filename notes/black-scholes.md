@@ -4,7 +4,7 @@ The closed form price of a European option and its five sensitivities, written f
 the derivatives rather than looked up, with every one of them checked against a bumped
 price.
 
-![The five Greeks against spot, for three maturities](greeks.png)
+![The five Greeks against spot, for three maturities](../figures/greeks.png)
 
 **[Interactive version](https://geohadd14.github.io/european-options/)**: drag spot, expiry
 and volatility and watch the six curves move together. The page holds no maths; every
@@ -47,7 +47,7 @@ both sides in sigma gives zero. The same argument gives deltas that differ by ex
 
 | Function | What it does |
 |---|---|
-| `closed_form.call_price`, `put_price` | The formula, with a continuous dividend yield `q` |
+| `black_scholes.call_price`, `put_price` | The formula, with a continuous dividend yield `q` |
 | `delta(...)` | `e^(-qT) N(d1)` for a call, `-e^(-qT) N(-d1)` for a put. The hedge ratio |
 | `gamma(...)` | `e^(-qT) n(d1) / (S0 sigma sqrt(T))`. No `kind` argument, same for both |
 | `vega(...)` | `S0 e^(-qT) n(d1) sqrt(T)`, per 1.00 of volatility |
@@ -83,8 +83,8 @@ that reading the code never would.
 
 ```bash
 python -m pytest                  # from the repo root
-python plot_greeks.py             # writes greeks.png
-python export_grid.py             # writes ../docs/greeks_data.js for the web page
+python scripts/plot_greeks.py     # writes figures/greeks.png
+python scripts/export_grid.py     # writes docs/greeks_data.js for the web page
 ```
 
 ## Next

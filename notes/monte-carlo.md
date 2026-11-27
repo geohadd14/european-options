@@ -4,7 +4,7 @@ European and path dependent options priced by simulating geometric Brownian moti
 under the risk neutral measure, with antithetic and control variate sampling and an
 error bar on every price. NumPy only.
 
-![Monte Carlo price converging to the Black-Scholes value](convergence.png)
+![Monte Carlo price converging to the Black-Scholes value](../figures/convergence.png)
 
 Left: the simulated call price wandering into the closed form value as paths are
 added, inside its own 95% confidence band. Right: all three estimators falling on the
@@ -102,7 +102,7 @@ so it is the most expensive of the four.
 | `monte_carlo.barrier(...)` | Discretely monitored knock in or knock out, up or down |
 | `monte_carlo.lookback(...)` | Floating strike lookback |
 | `monte_carlo.Estimate` | A price, its standard error and its 95% interval |
-| `black_scholes.call_price(...)` | Closed form, only as the reference the simulation is checked against |
+| `black_scholes.call_price(...)` | Closed form, the reference the simulation is checked against |
 
 ## Validation
 
@@ -135,12 +135,12 @@ of the size the error bars predict.
 
 ```bash
 python -m pytest
-python plot_convergence.py     # writes convergence.png
+python scripts/plot_convergence.py     # writes figures/convergence.png
 ```
 
 ```python
 import numpy as np
-from monte_carlo import european, asian
+from european_options.monte_carlo import european, asian
 
 rng = np.random.default_rng(42)      # pass a seed and the run reproduces
 

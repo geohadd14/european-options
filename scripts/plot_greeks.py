@@ -1,6 +1,6 @@
 """Draw the five Greeks against spot, for three maturities.
 
-    python plot_greeks.py    -> writes greeks.png
+    python scripts/plot_greeks.py    writes figures/greeks.png
 
 Plotted in the units a desk quotes rather than the raw derivatives: vega per
 volatility point and theta per calendar day, so the numbers are the size of the
@@ -14,13 +14,15 @@ reacts violently to spot and barely at all to a volatility forecast that has no
 time left to matter.
 """
 
+from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from greeks import delta, gamma, rho, theta, vega
+from european_options.greeks import delta, gamma, rho, theta, vega
 
 K, R, SIGMA, Q = 100.0, 0.05, 0.20, 0.0
 KIND = "call"
@@ -73,7 +75,7 @@ tbl.set_fontsize(11)
 fig.suptitle(f"Black-Scholes Greeks, {KIND}, K={K:.0f}, r={R:.0%}, sigma={SIGMA:.0%}",
              fontsize=14)
 fig.tight_layout()
-fig.savefig("greeks.png", dpi=150)
+fig.savefig(Path(__file__).resolve().parents[1] / "figures" / "greeks.png", dpi=150)
 print("wrote greeks.png")
 
 print(f"\nat the money call delta, K = S0 = {K:.0f}, sigma = {SIGMA:.0%}, r = {R:.0%}")

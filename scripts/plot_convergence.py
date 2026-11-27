@@ -1,6 +1,6 @@
 """Convergence plot: Monte Carlo price and error against path count.
 
-    python plot_convergence.py    writes convergence.png
+    python scripts/plot_convergence.py    writes figures/convergence.png
 
 Left panel: the simulated call price wandering into the Black-Scholes value as
 paths are added, with the 95% confidence band around it.
@@ -11,14 +11,16 @@ times tighter than plain sampling and antithetic about 1.4 times, so matching
 them by brute force would cost roughly 7 times and 2 times the paths.
 """
 
+from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from black_scholes import call_price
-from monte_carlo import european, european_control_variate
+from european_options.black_scholes import call_price
+from european_options.monte_carlo import european, european_control_variate
 
 S0, K, T, r, SIGMA = 100.0, 100.0, 1.0, 0.05, 0.20
 
@@ -72,7 +74,7 @@ right.legend()
 right.grid(alpha=0.25, which="both")
 
 fig.tight_layout()
-fig.savefig("convergence.png", dpi=150)
+fig.savefig(Path(__file__).resolve().parents[1] / "figures" / "convergence.png", dpi=150)
 
 print("wrote convergence.png")
 print(f"  Black-Scholes            {bs:.6f}")
